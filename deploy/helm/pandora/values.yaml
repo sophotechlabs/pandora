@@ -46,6 +46,7 @@ settings:
   trustProxyHeader: true
   retentionDays: 30
   envelopeRetentionDays: 7
+  issueCopies: 100
   ingestMaxBytes: 1048576
   ingestCompressedMaxBytes: 20000000
   attachmentMaxBytes: 100000000

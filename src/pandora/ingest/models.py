@@ -31,6 +31,13 @@ class RawEnvelope(models.Model):
         default=EnvelopeState.PENDING,
     )
     error = models.TextField(blank=True, default="")
+    issue = models.ForeignKey(
+        "issues.Issue",
+        on_delete=models.SET_NULL,
+        related_name="envelopes",
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         indexes = [

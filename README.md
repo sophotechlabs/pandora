@@ -83,7 +83,7 @@ just test-local   # pytest without docker (SQLite)
 
 `DATABASE_URL` picks the backend. On SQLite the connection is opened with `auto_vacuum=INCREMENTAL`, WAL and `synchronous=NORMAL`, and every write takes the lock immediately with a 20s busy timeout — so the web workers, the reconcile loop and the cron commands can share one file. The `auto_vacuum` pragma only takes on a database that does not exist yet, and only because it is set before `journal_mode`, which is the first statement that writes to the file.
 
-`PANDORA_RETENTION_DAYS` (30) covers stored events, dedup markers, hourly buckets and activity rows; `PANDORA_ENVELOPE_RETENTION_DAYS` (7) covers the envelope inbox; `PANDORA_ATTACHMENT_RETENTION_DAYS` (30) covers event attachment metadata and blobs. Episodes and tag stats are never pruned. The floor on event retention is the sparkline, which reads a 7-day window. `prune` deletes expired attachment files as well as their rows, hands freed database pages back with `PRAGMA incremental_vacuum`, and republishes `pandora_database_bytes`, the gauge the readiness probe also keeps fresh.
+`PANDORA_RETENTION_DAYS` (30) covers stored events, dedup markers, hourly buckets and activity rows; `PANDORA_ENVELOPE_RETENTION_DAYS` (7) covers the envelope inbox; `PANDORA_ATTACHMENT_RETENTION_DAYS` (30) covers event attachment metadata and blobs. Episodes and tag stats are never pruned. Each issue keeps its newest `PANDORA_ISSUE_COPIES` (100) events in full, in the store and in the inbox. Older ones stay listed, counted, tagged and searchable but lose their stack, breadcrumbs and context as new ones arrive, so an error that repeats all day does not fill the disk. The floor on event retention is the sparkline, which reads a 7-day window. `prune` deletes expired attachment files as well as their rows, hands freed database pages back with `PRAGMA incremental_vacuum`, and republishes `pandora_database_bytes`, the gauge the readiness probe also keeps fresh.
 
 ```sh
 python manage.py backup --to /scratch/pandora-$(date +%Y%m%d).sqlite3
@@ -628,7 +628,7 @@ python manage.py regroup --dry-run
 
 Two passes. The first recomputes Alertmanager issues from the permanent `Episode` history. The second recomputes SDK issues by re-reading `RawEnvelope` payloads through the translator and relinking stored events by id — an SDK event carries no episode, so nothing else can move it. Both carry triage state with an issue that regroups whole, drop issues nothing points at any more, and roll back together under `--dry-run`.
 
-The SDK pass sees only what `PANDORA_ENVELOPE_RETENTION_DAYS` (7) still holds; an event whose envelope has expired keeps the grouping it has, and the run reports how many envelopes it read and how many it could not parse. Nothing goes back through the ingest path, so `ProcessedEvent` is untouched and no event is counted twice.
+The SDK pass sees only what `PANDORA_ENVELOPE_RETENTION_DAYS` (7) and `PANDORA_ISSUE_COPIES` (100 per issue) still hold; an event whose envelope has expired or been emptied keeps the grouping it has, and the run reports how many envelopes it read and how many it could not parse. Nothing goes back through the ingest path, so `ProcessedEvent` is untouched and no event is counted twice.
 
 ## Alertmanager
 

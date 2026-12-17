@@ -68,6 +68,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   value: {{ .Values.settings.retentionDays | quote }}
 - name: PANDORA_ENVELOPE_RETENTION_DAYS
   value: {{ .Values.settings.envelopeRetentionDays | quote }}
+- name: PANDORA_ISSUE_COPIES
+  value: {{ .Values.settings.issueCopies | int | quote }}
 - name: PANDORA_INGEST_MAX_BYTES
   value: {{ .Values.settings.ingestMaxBytes | int | quote }}
 - name: PANDORA_INGEST_COMPRESSED_MAX_BYTES

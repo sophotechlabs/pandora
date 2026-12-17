@@ -62,6 +62,9 @@ class RecordingEventStore:
     def thin(self, issue_id, keep):
         return 0
 
+    def empty_beyond(self, project_id, issue_id, keep):
+        return 0
+
     def ensure_partitions(self, months_ahead=2):
         return None
 

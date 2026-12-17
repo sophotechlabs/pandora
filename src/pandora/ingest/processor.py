@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from prometheus_client import Counter
@@ -98,7 +99,36 @@ def _consume_event(envelope: RawEnvelope, store: EventStore) -> None:
         event = _apply_event(envelope, occurrence, sentry_id)
         if event is not None:
             store.insert([event])
+        envelope.issue_id = _issue_of(envelope.project, sentry_id)
         _finish(envelope)
+        if envelope.issue_id is None:
+            return
+        _empty_older_envelopes(envelope.pk, envelope.issue_id)
+        if event is not None:
+            store.empty_beyond(
+                envelope.project_id, envelope.issue_id, settings.PANDORA_ISSUE_COPIES
+            )
+
+
+def _issue_of(project: Project, sentry_id: str) -> int | None:
+    return (
+        ProcessedEvent.objects.filter(project=project, event_id=sentry_id)
+        .values_list("issue_id", flat=True)
+        .first()
+    )
+
+
+def _empty_older_envelopes(newest_id: int, issue_id: int) -> None:
+    others = (
+        RawEnvelope.objects.filter(issue_id=issue_id)
+        .exclude(pk=newest_id)
+        .order_by("-pk")
+        .values_list("pk", flat=True)
+    )
+    surplus = list(others[settings.PANDORA_ISSUE_COPIES - 1 :])
+    if not surplus:
+        return
+    RawEnvelope.objects.filter(pk__in=surplus).update(payload={}, issue=None)
 
 
 def _finish(envelope: RawEnvelope, rejected: list[str] | None = None) -> None:
@@ -107,7 +137,7 @@ def _finish(envelope: RawEnvelope, rejected: list[str] | None = None) -> None:
     if rejected:
         envelope.error = "; ".join(rejected)[:ERROR_MAX]
         ENVELOPES.labels(source=envelope.source, state="rejected").inc()
-    envelope.save(update_fields=["state", "error"])
+    envelope.save(update_fields=["state", "error", "issue"])
 
 
 def _fail(envelope: RawEnvelope, error: Exception) -> None:

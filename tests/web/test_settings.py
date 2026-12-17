@@ -35,6 +35,7 @@ def test_pandora_defaults_are_the_documented_ones(load_settings):
     settings = load_settings(
         PANDORA_RETENTION_DAYS=None,
         PANDORA_ENVELOPE_RETENTION_DAYS=None,
+        PANDORA_ISSUE_COPIES=None,
         PANDORA_INGEST_MAX_BYTES=None,
         PANDORA_INGEST_COMPRESSED_MAX_BYTES=None,
         PANDORA_ATTACHMENT_MAX_BYTES=None,
@@ -44,6 +45,7 @@ def test_pandora_defaults_are_the_documented_ones(load_settings):
     result = {
         "retention_days": settings.PANDORA_RETENTION_DAYS,
         "envelope_retention_days": settings.PANDORA_ENVELOPE_RETENTION_DAYS,
+        "issue_copies": settings.PANDORA_ISSUE_COPIES,
         "ingest_max_bytes": settings.PANDORA_INGEST_MAX_BYTES,
         "ingest_compressed_max_bytes": settings.PANDORA_INGEST_COMPRESSED_MAX_BYTES,
         "attachment_max_bytes": settings.PANDORA_ATTACHMENT_MAX_BYTES,
@@ -52,6 +54,7 @@ def test_pandora_defaults_are_the_documented_ones(load_settings):
     expected = {
         "retention_days": 30,
         "envelope_retention_days": 7,
+        "issue_copies": 100,
         "ingest_max_bytes": 1048576,
         "ingest_compressed_max_bytes": 20000000,
         "attachment_max_bytes": 100000000,
@@ -78,6 +81,16 @@ def test_pandora_numeric_settings_come_from_the_env(load_settings):
         settings.PANDORA_ATTACHMENT_RETENTION_DAYS,
     )
     expected = (45, 2048, 4096, 8192, 12)
+
+    assert result == expected
+
+
+@pytest.mark.parametrize(("given", "expected"), [(25, 25), (1, 1), (0, 1), (-5, 1)])
+def test_an_issue_always_keeps_at_least_one_copy(load_settings, given, expected):
+    """Should read the copies per issue and never go below the newest one."""
+    settings = load_settings(PANDORA_ISSUE_COPIES=given)
+
+    result = settings.PANDORA_ISSUE_COPIES
 
     assert result == expected
 

@@ -765,3 +765,99 @@ def test_thin_refuses_a_negative_budget(event_store, moment):
     expected = 0
 
     assert result == expected
+
+
+# emptying what is past the copies an issue may hold
+
+
+def full_events(count, moment, **overrides):
+    fields = {"issue_id": 79, "episode_id": None, "source": "sdk"}
+    fields.update(overrides)
+    return [
+        support.make_event(
+            index,
+            moment,
+            extra={"event_id": f"{index:032x}", "extra": {"rows": 12}},
+            payload={"exceptions": [{"type": "ValueError"}]},
+            **fields,
+        )
+        for index in range(count)
+    ]
+
+
+def test_emptying_takes_the_newest_event_past_the_copies(event_store, moment):
+    """Should drop the payload and context of one event and keep the rest of it."""
+    events = full_events(3, moment)
+    event_store.insert(events)
+
+    emptied = event_store.empty_beyond(1, 79, keep=2)
+
+    result = (emptied, event_store.fetch(1, issue_id=79))
+    oldest = dataclasses.replace(
+        events[0], payload={}, extra={"event_id": events[0].extra["event_id"]}
+    )
+    expected = (1, [events[2], events[1], oldest])
+
+    assert result == expected
+
+
+def test_emptying_leaves_an_issue_within_its_copies_alone(event_store, moment):
+    """Should not touch an issue that holds no more than it may."""
+    events = full_events(2, moment)
+    event_store.insert(events)
+
+    emptied = event_store.empty_beyond(1, 79, keep=2)
+
+    result = (emptied, event_store.fetch(1, issue_id=79))
+    expected = (0, [events[1], events[0]])
+
+    assert result == expected
+
+
+def test_emptying_an_emptied_event_again_changes_nothing(event_store, moment):
+    """Should count only the events that still hold their payload."""
+    event_store.insert(full_events(3, moment))
+    event_store.empty_beyond(1, 79, keep=2)
+
+    result = event_store.empty_beyond(1, 79, keep=2)
+    expected = 0
+
+    assert result == expected
+
+
+def test_emptying_goes_by_time_and_not_by_arrival(event_store, moment):
+    """Should empty an event that arrives late and is older than the copies kept."""
+    late, *newer = full_events(3, moment)
+    event_store.insert(newer)
+    event_store.insert([late])
+
+    event_store.empty_beyond(1, 79, keep=2)
+
+    result = [bool(event.payload) for event in event_store.fetch(1, issue_id=79)]
+    expected = [True, True, False]
+
+    assert result == expected
+
+
+@pytest.mark.parametrize("other", [{"issue_id": 80}, {"project_id": 2}])
+def test_emptying_stays_inside_one_issue_of_one_project(event_store, moment, other):
+    """Should never cost another issue or project what it stored."""
+    others = full_events(3, moment, **other)
+    event_store.insert(others)
+
+    event_store.empty_beyond(1, 79, keep=0)
+
+    result = event_store.fetch(others[0].project_id, issue_id=others[0].issue_id)
+    expected = [others[2], others[1], others[0]]
+
+    assert result == expected
+
+
+def test_emptying_refuses_a_negative_count(event_store, moment):
+    """Should not empty anything on a nonsense argument."""
+    event_store.insert(full_events(1, moment))
+
+    result = event_store.empty_beyond(1, 79, keep=-1)
+    expected = 0
+
+    assert result == expected

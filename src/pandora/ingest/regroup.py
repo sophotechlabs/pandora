@@ -129,11 +129,15 @@ def _translated(
     report: EventRegroupReport, project: Project
 ) -> dict[str, lifecycle.Occurrence]:
     fresh: dict[str, lifecycle.Occurrence] = {}
-    envelopes = RawEnvelope.objects.filter(
-        project=project,
-        source=TokenSource.SDK,
-        state=EnvelopeState.DONE,
-    ).order_by("pk")
+    envelopes = (
+        RawEnvelope.objects.filter(
+            project=project,
+            source=TokenSource.SDK,
+            state=EnvelopeState.DONE,
+        )
+        .exclude(payload={})
+        .order_by("pk")
+    )
     for envelope in envelopes.iterator():
         report.envelopes += 1
         occurrence = _translate(envelope, project)

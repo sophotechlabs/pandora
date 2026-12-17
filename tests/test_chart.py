@@ -254,6 +254,17 @@ def test_the_attachment_limits_are_rendered_as_integers():
     assert result == [("20000000", "100000000", "30")] * len(result)
 
 
+@needs_helm
+def test_the_issue_copies_reach_every_container():
+    """Should hold every writer to the same number of full copies per issue."""
+    result = []
+    for spec in pod_specs(render(*FULL)):
+        for container in spec["containers"]:
+            result.append(env_of(container)["PANDORA_ISSUE_COPIES"])
+
+    assert result == ["100"] * len(result)
+
+
 # migrations, which two writers must not race
 
 

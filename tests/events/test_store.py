@@ -16,6 +16,7 @@ METHODS = (
     "delete",
     "prune",
     "thin",
+    "empty_beyond",
     "ensure_partitions",
 )
 IMPLEMENTATIONS = (sqlite_store.SqliteEventStore, postgres_store.PostgresEventStore)

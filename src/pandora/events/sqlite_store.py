@@ -26,6 +26,13 @@ THIN = (
     f"DELETE FROM {EVENTS_TABLE} WHERE issue_id = %s AND id NOT IN ("
     f"SELECT id FROM {EVENTS_TABLE} WHERE issue_id = %s ORDER BY id DESC LIMIT %s)"
 )
+EMPTY = (
+    f"UPDATE {EVENTS_TABLE} SET payload = '{{}}', "
+    "extra = json_object('event_id', extra ->> 'event_id') "
+    f"WHERE id = (SELECT id FROM {EVENTS_TABLE} "
+    "WHERE project_id = %s AND issue_id = %s AND payload <> '{}' "
+    'ORDER BY "timestamp" DESC, id DESC LIMIT 1 OFFSET %s)'
+)
 DELETE = (
     f"DELETE FROM {EVENTS_TABLE} WHERE id IN "
     f'(SELECT id FROM {EVENTS_TABLE} WHERE "timestamp" < %s LIMIT %s)'
@@ -242,6 +249,13 @@ class SqliteEventStore:
             return 0
         with self.connection.cursor() as cursor:
             cursor.execute(THIN, [issue_id, issue_id, keep])
+            return cursor.rowcount
+
+    def empty_beyond(self, project_id: int, issue_id: int, keep: int) -> int:
+        if keep < 0:
+            return 0
+        with self.connection.cursor() as cursor:
+            cursor.execute(EMPTY, [project_id, issue_id, keep])
             return cursor.rowcount
 
     def ensure_partitions(self, months_ahead: int = 2) -> None:
