@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/sophotechlabs/pandora/compare/v0.8.0...v0.8.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ingest:** keep only the newest 100 full copies of one error ([d58a0fe](https://github.com/sophotechlabs/pandora/commit/d58a0fe79bc7e9ac695de1367a63177b08588b40))
+
 ## [0.8.0](https://github.com/sophotechlabs/pandora/compare/v0.7.0...v0.8.0) (2026-10-16)
 
 
